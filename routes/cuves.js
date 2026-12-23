@@ -129,7 +129,7 @@ router.get('/livraisons', requireAuth, wrap(async (_req, res) => {
     JOIN cuves c ON c.id=cl.cuve_id
     JOIN fuel_types ft ON ft.id=c.fuel_type_id
     LEFT JOIN users u ON u.id=cl.recorded_by
-    ORDER BY cl.livraison_date DESC, cl.id DESC LIMIT 50
+    ORDER BY cl.livraison_date DESC, cl.id DESC
   `);
   res.json(rows);
 }));

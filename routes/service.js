@@ -86,7 +86,7 @@ router.get('/historique', requireAuth, wrap(async (req, res) => {
         COALESCE(SUM(montant) FILTER (WHERE service_type='lavage'),0)    AS lavage,
         COALESCE(SUM(montant) FILTER (WHERE service_type='graissage'),0) AS graissage,
         COALESCE(SUM(montant),0) AS recette
-      FROM service_entries GROUP BY entry_date ORDER BY entry_date DESC LIMIT 30
+      FROM service_entries GROUP BY entry_date ORDER BY entry_date DESC
     `));
   }
   res.json(rows);

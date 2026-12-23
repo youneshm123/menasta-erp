@@ -251,6 +251,7 @@ async function start() {
   app.use('/api/factures',  requireAuth, requireMinRole('gerant'), require('./routes/factures'));
   app.use('/api/bank',      requireAuth, requireMinRole('gerant'), require('./routes/bank'));
   app.use('/api/alerts',    requireAuth, requireMinRole('gerant'), require('./routes/alerts'));
+  app.use('/api/archive',   requireAuth, requireMinRole('gerant'), require('./routes/archive'));
 
   // Patron only
   app.use('/api/patron',    requireAuth, requireMinRole('patron'), require('./routes/patron'));

@@ -999,7 +999,7 @@ router.get('/factures', requireAuth, wrap(async (_req, res) => {
            COALESCE(jsonb_array_length(sf.stock_items),0) AS nb_stocked,
            u.full_name AS by_name
     FROM scanned_factures sf LEFT JOIN users u ON u.id=sf.created_by
-    ORDER BY sf.created_at DESC LIMIT 200
+    ORDER BY sf.created_at DESC
   `);
   res.json(rows);
 }));

@@ -157,7 +157,7 @@ router.get('/movements', requireAuth, staff, wrap(async (req, res) => {
     LEFT JOIN users cu ON cu.id=m.cancelled_by
     WHERE 1=1`;
   if (type) { params.push(type); sql += ` AND m.type=$${params.length}`; }
-  sql += ' ORDER BY m.created_at DESC LIMIT 200';
+  sql += ' ORDER BY m.created_at DESC';
   const { rows } = await pool.query(sql, params);
   res.json(rows);
 }));
@@ -362,7 +362,7 @@ router.get('/payments', requireAuth, staff, wrap(async (_req, res) => {
   const { rows } = await pool.query(`
     SELECT pay.*, u.full_name AS by_name
     FROM graissage_payments pay LEFT JOIN users u ON u.id=pay.recorded_by
-    ORDER BY pay.created_at DESC LIMIT 100
+    ORDER BY pay.created_at DESC
   `);
   res.json(rows);
 }));

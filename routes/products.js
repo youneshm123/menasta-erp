@@ -90,7 +90,7 @@ router.get('/stock-history', requireAuth, staff, wrap(async (_req, res) => {
     SELECT sa.*, u.full_name AS by_name
     FROM stock_adjustments sa LEFT JOIN users u ON u.id=sa.recorded_by
     WHERE sa.module='produit'
-    ORDER BY sa.created_at DESC LIMIT 100
+    ORDER BY sa.created_at DESC
   `);
   res.json(rows);
 }));
@@ -103,7 +103,7 @@ router.get('/sales', requireAuth, staff, wrap(async (req, res) => {
     q = `SELECT ps.*,p.name as product_name,p.reference FROM product_sales ps JOIN products p ON p.id=ps.product_id WHERE ps.shift_id=$1 ORDER BY ps.sale_time DESC`;
     params = [shift_id];
   } else {
-    q = `SELECT ps.*,p.name as product_name,p.reference FROM product_sales ps JOIN products p ON p.id=ps.product_id ORDER BY ps.sale_time DESC LIMIT 100`;
+    q = `SELECT ps.*,p.name as product_name,p.reference FROM product_sales ps JOIN products p ON p.id=ps.product_id ORDER BY ps.sale_time DESC`;
     params = [];
   }
   const { rows } = await pool.query(q, params);
@@ -167,8 +167,7 @@ router.get('/shop-sales', requireAuth, staff, wrap(async (req, res) => {
     JOIN products p ON p.id = ps.product_id
     LEFT JOIN users u ON u.id = ps.recorded_by
     WHERE ps.shift_id IS NULL AND DATE(ps.sale_time) = COALESCE($1::date, CURRENT_DATE)
-    ORDER BY ps.sale_time DESC
-    LIMIT 200`;
+    ORDER BY ps.sale_time DESC`;
   const { rows } = await pool.query(sql, [day]);
   const total = rows.reduce((a, r) => a + (parseFloat(r.total_amount) || 0), 0);
   res.json({ sales: rows, total: +total.toFixed(2), count: rows.length });

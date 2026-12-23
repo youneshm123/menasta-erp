@@ -33,7 +33,7 @@ router.get('/', requireAuth, wrap(async (_req, res) => {
              u.full_name as by_name
       FROM cuve_livraisons cl JOIN cuves c ON c.id=cl.cuve_id
       LEFT JOIN users u ON u.id=cl.recorded_by
-      WHERE c.fuel_type_id=$1 ORDER BY cl.livraison_date DESC, cl.id DESC LIMIT 20
+      WHERE c.fuel_type_id=$1 ORDER BY cl.livraison_date DESC, cl.id DESC
     `, [ft.id]);
 
     // ── Actual running stock = latest jauge + deliveries since − liters sold since ──

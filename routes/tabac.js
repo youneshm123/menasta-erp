@@ -80,7 +80,7 @@ router.get('/stock-history', requireAuth, wrap(async (_req, res) => {
     SELECT sa.*, u.full_name AS by_name
     FROM stock_adjustments sa LEFT JOIN users u ON u.id=sa.recorded_by
     WHERE sa.module='tabac'
-    ORDER BY sa.created_at DESC LIMIT 100
+    ORDER BY sa.created_at DESC
   `);
   res.json(rows);
 }));
@@ -130,7 +130,7 @@ router.get('/historique', requireAuth, wrap(async (req, res) => {
            SUM(benefice)  as benefice,
            SUM(quantite)  as quantite,
            COUNT(DISTINCT product_id) as nb_produits
-    FROM tabac_ventes GROUP BY vente_date ORDER BY vente_date DESC LIMIT 30
+    FROM tabac_ventes GROUP BY vente_date ORDER BY vente_date DESC
   `);
   res.json(rows);
 }));
@@ -177,7 +177,7 @@ router.get('/achats', requireAuth, wrap(async (_req, res) => {
   const { rows } = await pool.query(`
     SELECT ta.*, tp.name as product_name
     FROM tabac_achats ta JOIN tabac_products tp ON tp.id=ta.product_id
-    ORDER BY ta.achat_date DESC, ta.id DESC LIMIT 50
+    ORDER BY ta.achat_date DESC, ta.id DESC
   `);
   res.json(rows);
 }));
@@ -195,7 +195,7 @@ router.get('/achats-factures', requireAuth, wrap(async (_req, res) => {
   const { rows: list } = await pool.query(`
     SELECT id, fournisseur, total, to_char(facture_date,'YYYY-MM-DD') AS facture_date
     FROM scanned_factures WHERE type='tabac'
-    ORDER BY facture_date DESC, id DESC LIMIT 50
+    ORDER BY facture_date DESC, id DESC
   `);
   res.json({
     total_all:  parseFloat(s.total_all),

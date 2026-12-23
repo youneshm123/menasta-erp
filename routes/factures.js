@@ -97,7 +97,7 @@ router.get('/releves', requireAuth, wrap(async (req, res) => {
     SELECT rt.*, u.full_name AS by_name
     FROM releves_tabac rt LEFT JOIN users u ON u.id=rt.recorded_by
     ${where}
-    ORDER BY rt.mois DESC, rt.id DESC LIMIT 200
+    ORDER BY rt.mois DESC, rt.id DESC
   `, params);
   res.json(rows);
 }));

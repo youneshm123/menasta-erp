@@ -40,6 +40,7 @@ const pgPool = new Pool({
 });
 
 const { toPostgres } = require('./lib/toPostgres');
+const { ARCHIVE_SQL } = require('./lib/archiveSchema');
 
 const pool = {
   query:   (sql, params = []) => pgPool.query(toPostgres(sql), params),
@@ -667,6 +668,9 @@ async function initDB() {
       ['Winston',37.70,40.00],['Malboro',37.05,39.50],
     ]) await pgPool.query(ip, [n,a,v]);
   }
+
+  // Archive : toute ligne supprimée est conservée (après la création de toutes les tables).
+  await pgPool.query(ARCHIVE_SQL);
 
   console.log('✅ PostgreSQL prêt');
 }
