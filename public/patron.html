@@ -454,7 +454,7 @@ async function load() {
 
   // Banque panel
   const txnHtml = d.banque.recent.length ? d.banque.recent.map(t => {
-    const isIn = ['depot','virement_recu','cheque_recu'].includes(t.type);
+    const isIn = ['depot','virement_in','cheque_in','effet_in'].includes(t.type);
     return `<div class="txn-row">
       <div><div class="txn-desc">${t.description}</div><div class="txn-date">${t.txn_date}</div></div>
       <div class="txn-amt" style="color:${isIn?'#059669':'#DC2626'}">${isIn?'+':'-'}${fmt(t.amount)} MAD</div>

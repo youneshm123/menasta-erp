@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const PDFDocument = require('pdfkit');
 const { pool } = require('../db');
+const { SQL_IN } = require('../lib/bankTypes');
 const { requireAuth } = require('../middleware');
 const { pctDelta, fillDailySeries, estMargin } = require('../lib/analytics');
 const fsplit = require('../lib/fuelSplit');
@@ -83,7 +84,7 @@ router.get('/summary', requireAuth, wrap(async (_req, res) => {
     pool.query(`
       SELECT
         (SELECT COALESCE(initial_balance,0) FROM bank_settings WHERE id=1) +
-        COALESCE(SUM(CASE WHEN type IN ('depot','virement_in','cheque_in')  THEN amount ELSE -amount END),0)
+        COALESCE(SUM(CASE WHEN type IN (${SQL_IN})  THEN amount ELSE -amount END),0)
         AS total
       FROM bank_transactions
     `),

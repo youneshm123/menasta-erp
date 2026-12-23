@@ -2,6 +2,7 @@ const router  = require('express').Router();
 const Anthropic = require('@anthropic-ai/sdk');
 const PDFDocument = require('pdfkit');
 const { pool } = require('../db');
+const { SQL_IN } = require('../lib/bankTypes');
 const { requireAuth, requireMinRole } = require('../middleware');
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
@@ -48,7 +49,7 @@ async function getBusinessData() {
     q1(`SELECT COALESCE(SUM(total),0) as revenue FROM cafe_sales WHERE sale_date=$1`, [today], { revenue:0 }),
     q1(`SELECT COALESCE(SUM(montant),0) as montant, COALESCE(SUM(benefice),0) as benefice FROM tabac_ventes WHERE vente_date=$1`, [today], { montant:0, benefice:0 }),
     q(`SELECT initial_balance FROM bank_settings WHERE id=1`),
-    q1(`SELECT COALESCE(SUM(CASE WHEN type IN ('depot','virement_in','cheque_in') THEN amount ELSE -amount END),0) as bal FROM bank_transactions`, [], { bal:0 }),
+    q1(`SELECT COALESCE(SUM(CASE WHEN type IN (${SQL_IN}) THEN amount ELSE -amount END),0) as bal FROM bank_transactions`, [], { bal:0 }),
     q1(`SELECT COUNT(*) as count, COALESCE(SUM(total_ttc),0) as total FROM factures WHERE TO_CHAR(facture_date,'YYYY-MM')=$1`, [ym], { count:0, total:0 }),
     q1(`SELECT COALESCE(SUM(balance_due),0) as total_due, COUNT(*) as nb_clients FROM credit_clients WHERE is_active=1 AND balance_due > 0`, [], { total_due:0, nb_clients:0 }),
     q(`SELECT id, name, balance_due, credit_limit, phone FROM credit_clients WHERE is_active=1 AND balance_due > 0 ORDER BY balance_due DESC`),

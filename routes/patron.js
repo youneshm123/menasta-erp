@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const { pool } = require('../db');
+const { SQL_IN } = require('../lib/bankTypes');
 const { requireAuth } = require('../middleware');
 const fsplit = require('../lib/fuelSplit');
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
@@ -43,7 +44,7 @@ router.get('/summary', requireAuth, wrap(async (_req, res) => {
   // ── Banque ──
   const { rows: [bs] } = await pool.query('SELECT initial_balance FROM bank_settings WHERE id=1');
   const { rows: [{ bal }] } = await pool.query(`
-    SELECT COALESCE(SUM(CASE WHEN type IN ('depot','virement_in','cheque_in') THEN amount ELSE -amount END),0) as bal
+    SELECT COALESCE(SUM(CASE WHEN type IN (${SQL_IN}) THEN amount ELSE -amount END),0) as bal
     FROM bank_transactions
   `);
   const bankBalance = parseFloat(bs?.initial_balance || 0) + parseFloat(bal || 0);
