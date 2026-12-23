@@ -1,4 +1,4 @@
-/* MENASTA — Alerts notification bell (cheques due + low stock) */
+/* MENASTA — Alerts notification bell (cheques / effets due + low stock) */
 (function () {
   if (!localStorage.getItem('fm_token')) return;
 
@@ -54,14 +54,14 @@
     let html = '';
 
     if (data.cheques && data.cheques.length) {
-      html += '<div class="al-sec-t">⏰ Chèques à régler</div>';
+      html += '<div class="al-sec-t">⏰ Chèques & effets à échéance</div>';
       html += data.cheques.map(c => {
-        const out = c.type === 'cheque_out';
+        const label = { cheque_out: '💳 Chèque émis', cheque_in: '✅ Chèque reçu', effet_out: '🧾 Effet émis', effet_in: '🧾 Effet reçu' }[c.type];
         const when = c.overdue ? ('⚠️ En retard de ' + Math.abs(c.days_left) + ' j')
                   : c.days_left === 0 ? "Échéance aujourd'hui"
                   : ('Dans ' + c.days_left + ' j');
         return `<a class="al-item ${c.overdue ? 'red' : 'orange'}" href="/bank">
-          <div class="t">${out ? '💳 Chèque émis' : '✅ Chèque reçu'} — ${fmt(c.amount)} MAD</div>
+          <div class="t">${label} — ${fmt(c.amount)} MAD</div>
           <div class="d">${c.beneficiary ? c.beneficiary + ' · ' : ''}${c.check_number ? 'N° ' + c.check_number + ' · ' : ''}échéance ${ymd(c.due_date)} · <strong>${when}</strong></div>
         </a>`;
       }).join('');

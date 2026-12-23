@@ -1,16 +1,17 @@
 const router = require('express').Router();
 const { pool } = require('../db');
 const { requireAuth } = require('../middleware');
+const { SQL_ECHEANCE } = require('../lib/bankTypes');
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
-// Aggregated daily alerts: cheques due soon + low stock (huile, tabac, cuves).
+// Aggregated daily alerts: cheques / effets due soon + low stock (huile, tabac, cuves).
 router.get('/', requireAuth, wrap(async (_req, res) => {
-  // ── Cheques still pending, due within 7 days or overdue ──
+  // ── Cheques and effets still pending, due within 7 days or overdue ──
   const { rows: cheques } = await pool.query(`
     SELECT id, type, amount, due_date, check_number, beneficiary, description,
            (due_date - CURRENT_DATE) AS days_left
     FROM bank_transactions
-    WHERE type IN ('cheque_in','cheque_out') AND check_status='pending'
+    WHERE type IN (${SQL_ECHEANCE}) AND check_status='pending'
       AND due_date IS NOT NULL AND due_date <= (CURRENT_DATE + 7)
     ORDER BY due_date ASC
   `);

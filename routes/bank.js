@@ -6,19 +6,16 @@ const aiClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
-const { IN_TYPES, OUT_TYPES, SQL_IN } = require('../lib/bankTypes');
+const { IN_TYPES, OUT_TYPES, ECHEANCE_TYPES, SQL_IN, SQL_ECHEANCE } = require('../lib/bankTypes');
 const sign = t => IN_TYPES.includes(t) ? 1 : -1;
 
 const BANK_CATS = ['Carburant','Salaires','Loyer','Maintenance','Fournisseur','Client','Banque','Impôts','Autre'];
 const TXN_TYPES = [...IN_TYPES, ...OUT_TYPES];
 
-// Types that carry an échéance + status (cheques AND effets) — same columns.
-const ECHEANCE_TYPES = ['cheque_in', 'cheque_out', 'effet_in', 'effet_out'];
 const isEcheance = t => ECHEANCE_TYPES.includes(t);
 
 // SQL IN-list fragments (built from our own constants — safe to interpolate).
 const SQL_OUT      = OUT_TYPES.map(t => `'${t}'`).join(',');
-const SQL_ECHEANCE = ECHEANCE_TYPES.map(t => `'${t}'`).join(',');
 const SQL_PEND_OUT = OUT_TYPES.filter(isEcheance).map(t => `'${t}'`).join(',');
 const SQL_PEND_IN  = IN_TYPES.filter(isEcheance).map(t => `'${t}'`).join(',');
 
