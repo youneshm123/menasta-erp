@@ -20,8 +20,9 @@ const CATS  = ['Carburant', 'Huile', 'Tabac', 'Café', 'Charges', 'Autre'];
 const MODES = ['Virement', 'Chèque', 'Effet', 'Carte', 'Espèces', ''];
 const NATURES = ['encaissement_client', 'versement_especes', 'fournisseur', 'salaire', 'cnss', 'impot_tva',
   'impot_is_ir', 'impot_autre', 'frais_bancaires', 'tva_frais_bancaires', 'prive', 'autre'];
+// loyer : 13 000 DH par mois, donné par le patron ; modifiable dans Réglages.
 const DEFAULTS = {
-  menasta: { tva_periode: 'auto', is_reference: null, date_debut: null, loyer: null, loyer_type: null },
+  menasta: { tva_periode: 'auto', is_reference: null, date_debut: null, loyer: 13000, loyer_type: null },
   hassan:  { regime: null, tva_services: 'auto', tva_tabac: 'non', tva_periode: 'auto', credit_services: true },
 };
 
