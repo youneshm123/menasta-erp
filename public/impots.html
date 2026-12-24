@@ -125,6 +125,8 @@
       <label>Déclaration de TVA<select id="s-m-per"></select></label>
       <label>IS payé l'année dernière (DH)<input type="number" step="0.01" min="0" id="s-m-is"/></label>
       <label>Début d'activité<input type="date" id="s-m-date"/></label>
+      <label>Loyer payé à Hassan (DH par mois)<input type="number" step="0.01" min="0" id="s-m-loyer"/></label>
+      <label class="w">Hassan loue à MENASTA<select id="s-m-ltype"><option value="">Je ne sais pas (calcul : murs ou terrain)</option><option value="nu">Les murs ou le terrain seulement</option><option value="equipe">La station équipée (pompes, cuves, fonds de commerce)</option></select></label>
     </div>
     <div class="grp">Hassan Hmimidi (café, lavage, graissage, tabac)</div>
     <div class="f">
@@ -204,15 +206,19 @@ function entityCard(k) {
     h += `<div class="grp">Impôt sur les sociétés (IS), estimation</div>`
       + ln('Ventes hors taxe', dh(i.ca_petrole_ht + i.ca_autre_ht)) + ln('Coût du carburant vendu', '− ' + dh(i.cout_carburant_ht))
       + ln("Achats d'huile", '− ' + dh(i.achats_huile_ht)) + ln('Dépenses du mois', '− ' + dh(i.charges))
+      + (i.loyer ? ln('Loyer payé à Hassan', '− ' + dh(i.loyer)) : '')
       + ln('Bénéfice estimé', dh(i.benefice), 't') + ln('20 % du bénéfice', dh(i.is)) + ln('Minimum légal', i.cm_exoneree ? 'exonéré' : dh(i.cm))
       + ln('IS à mettre de côté', dh(i.provision), 't');
     if (i.acompte) h += ln(`Acompte d'IS <small>avant le ${jour(i.acompte.due_date)}</small>`, dh(i.acompte.montant), 't');
+    if (x.retenue_loyer) h += `<div class="grp">Retenue sur le loyer de Hassan</div>` + ln(`${Math.round(x.retenue_loyer.taux * 100)} % du loyer <small>à payer avant le ${jour(x.retenue_loyer.due_date)}</small>`, dh(x.retenue_loyer.montant), 't')
+      + '<div class="sub">MENASTA garde ce montant sur le loyer et le paie aux impôts pour Hassan.</div>';
   } else {
     const i = x.ir;
     h += `<div class="grp">Impôt sur le revenu (IR), estimation ${i.type === 'cpu' ? 'au forfait' : 'au réel'}</div>`;
     if (i.type === 'cpu') h += i.details.filter(d => d.ca_annuel).map(d => ln(`${{ cafe: 'Café', tabac: 'Tabac', lavage: 'Lavage', graissage: 'Graissage' }[d.key]} <small>${dh(d.ca_annuel)} par an × ${Math.round(d.coef * 100)} %</small>`, dh(d.revenu))).join('')
       + ln('Impôt 10 %', dh(i.droits)) + ln('Droit complémentaire', dh(i.complementaire));
     else h += ln('Bénéfice estimé sur 12 mois', dh(i.benefice_annuel)) + ln('IR selon le barème', dh(i.ir_annuel)) + ln('Minimum légal', dh(i.cm));
+    if (i.loyer_net) h += ln('Loyer reçu, imposable à 60 %', dh(i.loyer_net)) + ln('IR ajouté par le loyer', dh(i.ir_loyer)) + ln('Déjà retenu par MENASTA', '− ' + dh(i.retenue_annuelle));
     h += ln('IR estimé pour l\'année', dh(i.annuel)) + ln('IR à mettre de côté ce mois', dh(i.provision), 't');
   }
 
@@ -336,12 +342,12 @@ function declare(k, undo) {
 
 function openSettings() {
   if (!D) return; const { menasta: m, hassan: h } = D.settings;
-  $('s-m-per').value = m.tva_periode; $('s-m-is').value = m.is_reference ?? ''; $('s-m-date').value = m.date_debut || '';
+  $('s-m-per').value = m.tva_periode; $('s-m-is').value = m.is_reference ?? ''; $('s-m-date').value = m.date_debut || ''; $('s-m-loyer').value = m.loyer ?? ''; $('s-m-ltype').value = m.loyer_type || '';
   $('s-h-reg').value = h.regime || ''; $('s-h-tva').value = h.tva_services; $('s-h-tab').value = h.tva_tabac; $('s-h-per').value = h.tva_periode; $('s-h-cred').value = h.credit_services ? '1' : '0';
   show('ov-set');
 }
 function saveSettings(b) {
-  act(b, () => api('PUT', '/settings', { menasta: { tva_periode: $('s-m-per').value, is_reference: $('s-m-is').value, date_debut: $('s-m-date').value },
+  act(b, () => api('PUT', '/settings', { menasta: { tva_periode: $('s-m-per').value, is_reference: $('s-m-is').value, date_debut: $('s-m-date').value, loyer: $('s-m-loyer').value, loyer_type: $('s-m-ltype').value },
     hassan: { regime: $('s-h-reg').value, tva_services: $('s-h-tva').value, tva_tabac: $('s-h-tab').value, tva_periode: $('s-h-per').value, credit_services: $('s-h-cred').value === '1' } }), 'ov-set');
 }
 

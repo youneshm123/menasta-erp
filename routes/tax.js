@@ -21,7 +21,7 @@ const MODES = ['Virement', 'Chèque', 'Effet', 'Carte', 'Espèces', ''];
 const NATURES = ['encaissement_client', 'versement_especes', 'fournisseur', 'salaire', 'cnss', 'impot_tva',
   'impot_is_ir', 'impot_autre', 'frais_bancaires', 'tva_frais_bancaires', 'prive', 'autre'];
 const DEFAULTS = {
-  menasta: { tva_periode: 'auto', is_reference: null, date_debut: null },
+  menasta: { tva_periode: 'auto', is_reference: null, date_debut: null, loyer: null, loyer_type: null },
   hassan:  { regime: null, tva_services: 'auto', tva_tabac: 'non', tva_periode: 'auto', credit_services: true },
 };
 
@@ -71,6 +71,7 @@ async function monthlyFigures(from, to) {
        WHERE vente_date BETWEEN $1::date AND $2::date GROUP BY 1`),
     q(`SELECT to_char(expense_date,'YYYY-MM') m,
               SUM(amount) FILTER (WHERE category IN ('Café','Tabac')) charges_hassan,
+              SUM(amount) FILTER (WHERE category='Loyer') loyer_saisi,
               SUM(amount) FILTER (WHERE category NOT IN ('Café','Tabac')) charges_menasta
        FROM expenses WHERE expense_date BETWEEN $1::date AND $2::date GROUP BY 1`),
     q(`SELECT to_char(livraison_date,'YYYY-MM') m, SUM(litres_recus*prix_unitaire) livraisons FROM cuve_livraisons
@@ -85,7 +86,7 @@ async function monthlyFigures(from, to) {
   add(huile, 'huile'); add(credit, 'huile_credit', 'service_credit');
   add(cafe, 'cafe'); add(cafeCost, 'cafe_cout');
   add(service, 'lavage', 'graissage'); add(graissage, 'graissage_produits', 'graissage_cout');
-  add(tabac, 'tabac', 'tabac_benefice'); add(exp, 'charges_hassan', 'charges_menasta'); add(livr, 'livraisons');
+  add(tabac, 'tabac', 'tabac_benefice'); add(exp, 'charges_hassan', 'charges_menasta', 'loyer_saisi'); add(livr, 'livraisons');
   for (const m of Object.keys(out)) out[m].petrole_cout = cost.byMonth[m] || 0;
   return out;
 }
@@ -154,8 +155,18 @@ async function computeMonth(month) {
       dues: dues.filter(d => d.entity === entity), declared: mine || null };
   };
 
+  // Loyer que MENASTA verse à Hassan. Station équipée : activité professionnelle de
+  // Hassan, soumise à la TVA (art. 89-I-10°). Murs ou terrain : revenu foncier.
+  const sm = settings.menasta, sh = settings.hassan;
+  const loyerMois = num(sm.loyer), equipe = sm.loyer_type === 'equipe';
+  const loyerPro = equipe ? loyerMois : 0;
+  const foncier = loyerMois && !equipe ? T.computeLoyer(loyerMois) : null;
+  const caPro = ms => Object.values(caHassan(fig, ms, sh)).reduce((a, b) => a + b, 0) + loyerPro * ms.length;
+  const caYtd = caHassan(fig, ytd, sh);
+  const assujetti = sh.tva_services === 'oui' || (sh.tva_services === 'auto'
+    && Math.max(annual(caPro), caPro(ytd)) > T.TVA_SEUIL_PHYSIQUE);
+
   // ── MENASTA ──
-  const sm = settings.menasta;
   const ventesMenasta = months => [
     ...fuels.map(f => ({ key: 'fuel' + f.id, label: f.name, rate: T.RATES.carburant, taxable: true,
       ttc: months.reduce((s, m) => s + num(fig[m] && fig[m].fuels && fig[m].fuels[f.id]), 0) })).filter(v => v.ttc),
@@ -171,25 +182,24 @@ async function computeMonth(month) {
     const coutHt      = h(total(fig, one, 'petrole_cout'), T.RATES.carburant);
     const achatsHuile = T.sum(allAchats.filter(a => a.entity === 'menasta' && a.month === month && a.categorie === 'Huile'), a => a.ht);
     const charges     = total(fig, one, 'charges_menasta');
+    // Le loyer déjà saisi en dépense « Loyer » n'est pas compté deux fois.
+    const loyer       = Math.max(0, h(loyerMois, equipe && assujetti ? T.RATES.service : 0) - total(fig, one, 'loyer_saisi'));
     let cmExoneree = false;
     if (isDate(sm.date_debut)) { // art. 144-I-C : 36 premiers mois d'exploitation
       const [dy, dm] = sm.date_debut.split('-').map(Number), [my, mm] = month.split('-').map(Number);
       cmExoneree = (my - dy) * 12 + (mm - dm) < 36;
     }
     menasta.is = { ca_petrole_ht: T.r2(caPetroleHt), ca_autre_ht: T.r2(caAutreHt), cout_carburant_ht: T.r2(coutHt),
-      achats_huile_ht: T.r2(achatsHuile), charges: T.r2(charges), cm_exoneree: cmExoneree,
-      ...T.computeIs({ caPetroleHt, caAutreHt, benefice: caPetroleHt + caAutreHt - coutHt - achatsHuile - charges, cmExoneree }) };
+      achats_huile_ht: T.r2(achatsHuile), charges: T.r2(charges), loyer: T.r2(loyer), cm_exoneree: cmExoneree,
+      ...T.computeIs({ caPetroleHt, caAutreHt, benefice: caPetroleHt + caAutreHt - coutHt - achatsHuile - charges - loyer, cmExoneree }) };
     // Acompte trimestriel : 25 % de l'IS de l'exercice précédent (art. 170).
     if (num(sm.is_reference) > 0 && T.quarterEnd(month) === month)
       menasta.is.acompte = { montant: T.r2(num(sm.is_reference) / 4), due_date: T.endOfMonth(month) };
   }
 
+  if (foncier && foncier.retenue) menasta.retenue_loyer = { montant: foncier.retenue, taux: foncier.taux, due_date: T.endOfNextMonth(month) };
+
   // ── Hassan Hmimidi ──
-  const sh = settings.hassan;
-  const caAnnuel = annual(ms => Object.values(caHassan(fig, ms, sh)).reduce((a, b) => a + b, 0));
-  const caYtd = caHassan(fig, ytd, sh);
-  const assujetti = sh.tva_services === 'oui' || (sh.tva_services === 'auto'
-    && Math.max(caAnnuel, Object.values(caYtd).reduce((a, b) => a + b, 0)) > T.TVA_SEUIL_PHYSIQUE);
   const tabacTaxable = sh.tva_tabac !== 'non';
   const ventesHassan = months => {
     const c = caHassan(fig, months, sh);
@@ -198,9 +208,10 @@ async function computeMonth(month) {
       { key: 'lavage', label: 'Lavage', rate: T.RATES.service, taxable: assujetti, ttc: c.lavage },
       { key: 'graissage', label: 'Graissage', rate: T.RATES.service, taxable: assujetti, ttc: c.graissage },
       { key: 'tabac', label: 'Tabac', rate: T.RATES.tabac, taxable: tabacTaxable, ttc: c.tabac },
+      { key: 'loyer', label: 'Loyer de la station', rate: T.RATES.service, taxable: assujetti, ttc: loyerPro * months.length },
     ];
   };
-  const caTaxable = annual(ms => { const c = caHassan(fig, ms, sh); return (assujetti ? c.cafe + c.lavage + c.graissage : 0) + (tabacTaxable ? c.tabac : 0); });
+  const caTaxable = annual(ms => { const c = caHassan(fig, ms, sh); return (assujetti ? c.cafe + c.lavage + c.graissage + loyerPro * ms.length : 0) + (tabacTaxable ? c.tabac : 0); });
   const hassan = await build('hassan', ventesHassan,
     sh.tva_periode === 'trimestrielle' || (sh.tva_periode === 'auto' && caTaxable < T.TVA_SEUIL_MENSUEL));
   hassan.assujetti = assujetti;
@@ -208,7 +219,7 @@ async function computeMonth(month) {
   hassan.regime_confirme = !!sh.regime;
   const nYtd = Math.max(1, ytd.length);
   const htOf = (v, r, tax) => tax ? v / (1 + r) : v;
-  const caHtYtd = htOf(caYtd.cafe, T.RATES.cafe, assujetti) + htOf(caYtd.lavage + caYtd.graissage, T.RATES.service, assujetti)
+  const caHtYtd = htOf(caYtd.cafe, T.RATES.cafe, assujetti) + htOf(caYtd.lavage + caYtd.graissage + loyerPro * ytd.length, T.RATES.service, assujetti)
     + htOf(caYtd.tabac, T.RATES.tabac, tabacTaxable);
   if (hassan.regime === 'cpu') {
     hassan.ir = { type: 'cpu', ...T.computeCpu({ caYtd, mois: nYtd }) };
@@ -219,13 +230,14 @@ async function computeMonth(month) {
     hassan.ir = { type: 'reel', ca_ht_ytd: T.r2(caHtYtd), charges_ytd: T.r2(charges), mois: nYtd,
       ...T.computeIrReel({ beneficeYtd: marge - charges, caHtYtd, mois: nYtd }) };
   }
+  if (foncier) hassan.ir = T.addLoyerIr(hassan.ir, foncier);
   if (!ytd.length) hassan.ir.provision = 0;
 
   const entites = { menasta, hassan };
   for (const e of ENTITIES) {
     const x = entites[e];
     const tax = e === 'menasta' ? x.is : x.ir;
-    x.a_payer = T.r2((x.tva.exigible ? x.tva.a_payer : 0) + (tax.acompte ? tax.acompte.montant : 0)
+    x.a_payer = T.r2((x.tva.exigible ? x.tva.a_payer : 0) + (tax.acompte ? tax.acompte.montant : 0) + (x.retenue_loyer ? x.retenue_loyer.montant : 0)
       + T.sum(x.dues.filter(d => !d.paid), d => d.amount));
     x.a_garder = T.r2(tax.provision + (x.tva.exigible ? 0 : x.tva.a_payer));
   }
@@ -259,6 +271,10 @@ async function controls(month, fig, entites, settings, relevesMois, achatsMois) 
     warn('menasta', 'orange', "Aucun achat d'huile saisi ce mois : le bénéfice et l'IS sont surestimés.");
 
   if (!H.regime_confirme) warn('hassan', 'orange', "Régime d'impôt de Hassan non confirmé : calcul fait au réel. Choisissez dans Réglages.");
+  const sl = settings.menasta;
+  if (num(sl.loyer) && !sl.loyer_type) warn('menasta', 'orange', 'Loyer de Hassan compté comme un local ou un terrain nu. Si Hassan loue la station équipée (pompes, cuves), changez-le dans Réglages : les règles sont différentes.');
+  if (num(sl.loyer) && sl.loyer_type === 'equipe' && H.assujetti) warn('menasta', 'orange', 'La TVA du loyer se récupère seulement avec une facture de Hassan : ajoutez-la dans les factures d\'achat.');
+  if (num(sl.loyer) && sl.loyer_type === 'equipe' && H.regime === 'cpu') warn('hassan', 'rouge', "Le loyer de la station équipée n'est pas compté dans le forfait : à voir avec le comptable.");
   if (H.ir.depasse) warn('hassan', 'rouge', 'Le chiffre d\'affaires dépasse les limites du forfait (CPU) : 2 000 000 DH pour le tabac, 500 000 DH pour les services.');
   if (settings.hassan.tva_tabac === 'non' && num(f.tabac) > 0)
     warn('hassan', 'orange', `Tabac compté sans TVA. S'il est taxable, il faudrait ajouter ${dh(T.tvaOf(num(f.tabac), T.RATES.tabac))} de TVA sur les ventes, moins celle des achats. À demander au comptable.`);
@@ -346,7 +362,8 @@ router.put('/settings', wrap(async (req, res) => {
   const m = { ...cur.menasta, ...b.menasta }, h = { ...cur.hassan, ...b.hassan };
   const PER = ['auto', 'mensuelle', 'trimestrielle'];
   const data = {
-    menasta: { tva_periode: pick(m.tva_periode, PER, 'auto'), is_reference: num(m.is_reference) > 0 ? num(m.is_reference) : null, date_debut: isDate(m.date_debut) ? m.date_debut : null },
+    menasta: { tva_periode: pick(m.tva_periode, PER, 'auto'), is_reference: num(m.is_reference) > 0 ? num(m.is_reference) : null, date_debut: isDate(m.date_debut) ? m.date_debut : null,
+      loyer: num(m.loyer) > 0 ? T.r2(m.loyer) : null, loyer_type: pick(m.loyer_type, ['nu', 'equipe'], null) },
     hassan: { regime: pick(h.regime, ['reel', 'cpu'], null), tva_services: pick(h.tva_services, ['auto', 'oui', 'non'], 'auto'),
       tva_tabac: pick(h.tva_tabac, ['non', 'oui'], 'non'), tva_periode: pick(h.tva_periode, PER, 'auto'), credit_services: h.credit_services !== false },
   };

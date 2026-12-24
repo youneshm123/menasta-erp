@@ -91,3 +91,21 @@ test('Contrôle du solde du relevé', () => {
   assert.equal(T.checkBalance({ solde_debut: 10, solde_fin: 61.05, lignes }).ecart, -1);
   assert.equal(T.checkBalance({ solde_debut: null, solde_fin: 1, lignes }).ok, null);
 });
+
+test('Loyer versé à une personne physique : retenue et IR', () => {
+  assert.equal(T.computeLoyer(3000).retenue, 0);        // 36 000 par an : dispensé
+  assert.equal(T.computeLoyer(9000).retenue, 900);      // 108 000 : 10 %
+  assert.equal(T.computeLoyer(10000).retenue, 1500);    // 120 000 : 15 %
+  const l = T.computeLoyer(13000);
+  assert.deepEqual([l.retenue, l.retenue_annuelle, l.net_imposable], [1950, 23400, 93600]);
+
+  // Sans autre revenu : IR 10 080 + minimum 1 500, moins que la retenue → rien à ajouter.
+  const zero = T.addLoyerIr({ type: 'reel', ...T.computeIrReel({ beneficeYtd: 0, caHtYtd: 0, mois: 1 }) }, l);
+  assert.equal(zero.annuel, 0);
+  // 200 000 de bénéfice + 93 600 de loyer net, au barème, moins la retenue.
+  const r = T.addLoyerIr({ type: 'reel', ...T.computeIrReel({ beneficeYtd: 200000, caHtYtd: 200000, mois: 12 }) }, l);
+  assert.equal(r.annuel, T.r2(T.irBareme(293600) - 23400));
+  assert.equal(r.ir_loyer, T.r2(T.irBareme(293600) - T.irBareme(200000)));
+  // La retenue ne réduit jamais le forfait.
+  assert.equal(T.addLoyerIr({ type: 'cpu', annuel: 5000 }, l).annuel, 5000);
+});
