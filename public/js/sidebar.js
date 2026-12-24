@@ -22,6 +22,7 @@
     '/service':  'Service',
     '/cuves':    'Cuves',
     '/factures': 'Factures',
+    '/impots':   'Impôts',
     '/patron':   'Patron',
     '/tabac':    'Tabac',
     '/ai':       'Assistant IA',
@@ -61,6 +62,7 @@
     { key: 'finances', label: 'Finances', items: [
       { icon: 'landmark',     text: 'Banque',   href: '/bank' },
       { icon: 'receipt-text', text: 'Factures', href: '/factures' },
+      { icon: 'percent',      text: 'Impôts',   href: '/impots', min: 2 },
     ]},
     { key: 'direction', label: 'Direction', items: [
       { icon: 'crown',          text: 'Patron',         href: '/patron', min: 3 },

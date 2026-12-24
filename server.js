@@ -76,6 +76,8 @@ async function start() {
   app.use('/api/ai/scan-receipt', express.json({ limit: '15mb' }));
   // Saving a scanned facture archives the base64 photo too — larger body.
   app.use('/api/ai/factures', express.json({ limit: '15mb' }));
+  // Relevés et factures d'achat (PDF ou photo) lus par l'IA pour les impôts.
+  app.use(['/api/tax/releve', '/api/tax/achats/read'], express.json({ limit: '25mb' }));
   // Graissage product photos are sent as base64 — allow a larger body.
   app.use('/api/graissage/products', express.json({ limit: '8mb' }));
   app.use(express.json({ limit: '1mb' }));
@@ -153,6 +155,16 @@ async function start() {
     'POST /factures':                ['Factures',   'Créer Facture'],
     'DELETE /factures/:id':          ['Factures',   'Supprimer Facture'],
     'POST /cuves/:id/lectures':      ['Cuves',      'Saisie Niveau Cuve'],
+    'POST /tax/releve':              ['Impôts',     'Ajouter Relevé'],
+    'DELETE /tax/releve/:id':        ['Impôts',     'Supprimer Relevé'],
+    'POST /tax/achats':              ['Impôts',     'Ajouter Facture Achat'],
+    'PUT /tax/achats/:id':           ['Impôts',     'Modifier Facture Achat'],
+    'DELETE /tax/achats/:id':        ['Impôts',     'Supprimer Facture Achat'],
+    'POST /tax/achats/from-scan/:id':['Impôts',     'Lire Facture Scannée'],
+    'PUT /tax/settings':             ['Impôts',     'Modifier Réglages'],
+    'PUT /tax/credit':               ['Impôts',     'Crédit de TVA'],
+    'POST /tax/dues':                ['Impôts',     'Ajouter Taxe'],
+    'POST /tax/declare':             ['Impôts',     'Déclaration'],
     'PUT /cuves/lectures/:id':       ['Cuves',      'Modifier Lecture'],
     'POST /cuves/:id/livraisons':    ['Cuves',      'Livraison Cuve'],
     'DELETE /cuves/livraisons/:id':  ['Cuves',      'Supprimer Livraison'],
@@ -250,6 +262,7 @@ async function start() {
   app.use('/api/stock',     requireAuth, requireMinRole('gerant'), require('./routes/stock'));
   app.use('/api/factures',  requireAuth, requireMinRole('gerant'), require('./routes/factures'));
   app.use('/api/bank',      requireAuth, requireMinRole('gerant'), require('./routes/bank'));
+  app.use('/api/tax',       requireAuth, requireMinRole('gerant'), require('./routes/tax'));
   app.use('/api/alerts',    requireAuth, requireMinRole('gerant'), require('./routes/alerts'));
   app.use('/api/archive',   requireAuth, requireMinRole('gerant'), require('./routes/archive'));
 
@@ -298,6 +311,7 @@ async function start() {
   app.get('/tabac',    page('tabac.html'));
   app.get('/service',  page('service.html'));
   app.get('/factures', page('factures.html'));
+  app.get('/impots',   page('impots.html'));
   app.get('/patron',   page('patron.html'));
   app.get('/admin',    page('admin.html'));
   app.get('/cuves',    page('cuves.html'));

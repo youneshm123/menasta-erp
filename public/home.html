@@ -513,6 +513,10 @@ html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--t
         <span class="ni-ic"><i data-lucide="receipt-text"></i></span>
         <span class="ni-lbl">Factures</span>
       </a>
+      <a href="/impots" class="nav-item" id="sb-impots">
+        <span class="ni-ic"><i data-lucide="percent"></i></span>
+        <span class="ni-lbl">Impôts</span>
+      </a>
       <a href="/pompiste" class="nav-item">
         <span class="ni-ic"><i data-lucide="fuel"></i></span>
         <span class="ni-lbl">Pompistes</span>
@@ -856,6 +860,7 @@ if (USER.role === 'scan') {
     + '</div>';
   throw new Error('scan-only');
 }
+if (lvl < 2) document.getElementById('sb-impots')?.remove();
 if (lvl < 3) { document.getElementById('sb-patron')?.remove(); document.getElementById('sb-logs')?.remove(); }
 if (USER.role !== 'admin') document.getElementById('sb-admin')?.remove();
 

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%235b4fcf'/><text y='23' x='5' font-size='20'>⛽</text></svg>"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MENASTA — Impôts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="/css/fiori.css?v=34"/>
+<script src="/js/sidebar.js?v=7" defer></script>
+<script src="/js/modal-init.js?v=2" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.474.0/dist/umd/lucide.min.js"></script>
+<link rel="stylesheet" href="/css/dashboard.css?v=2"/>
+<style>
+.app-main{overflow-y:auto}
+.modal .modal-hd{background:var(--surface)}
+.tx{padding:20px 24px 60px;max-width:1280px}
+.tx-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.tx-bar input[type=month]{padding:9px 12px;border:1px solid var(--border);border-radius:var(--r);font:600 14px var(--font);background:var(--surface);color:var(--text)}
+.tx-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);margin-bottom:16px;min-width:0}
+.tx-two .card{margin-bottom:0}
+.card-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:13px 16px;border-bottom:1px solid var(--border-lt)}
+.card-h h2{font-size:15px;font-weight:700;margin:0;color:var(--text)}
+.card-h .sp{flex:1}
+.card-b{padding:14px 16px}
+.sub{font-size:12.5px;color:var(--muted)}
+.big{font-size:30px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.15}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}
+.lbl{font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:3px}
+.ln{display:flex;justify-content:space-between;gap:14px;padding:6px 0;font-size:13.5px;border-top:1px solid var(--border-lt);color:var(--text)}
+.ln span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ln.t{font-weight:700}
+.ln small{color:var(--muted)}
+.grp{font-size:13px;font-weight:700;margin:16px 0 4px;color:var(--text)}
+.al{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--border-lt);font-size:13.5px;color:var(--text);line-height:1.45}
+.al:first-child{border-top:0}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:5px;background:var(--orange)}
+.dot.rouge{background:var(--red)}
+.tw{overflow-x:auto}
+.tt{width:100%;border-collapse:collapse;font-size:13px;color:var(--text)}
+.tt th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.tt td{padding:8px 10px;border-bottom:1px solid var(--border-lt);vertical-align:middle}
+.tt .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tt select{padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font:12.5px var(--font)}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11.5px;font-weight:600;white-space:nowrap;background:var(--bg2);color:var(--text-2)}
+.tag.ok{background:var(--green-lt);color:var(--green)}.tag.no{background:var(--red-lt);color:var(--red)}.tag.wa{background:var(--orange-lt);color:#a04b00}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.f label{font-size:12.5px;font-weight:600;color:var(--text-2);display:block}
+.f input,.f select{width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font:14px var(--font)}
+.f .w{grid-column:1/-1}
+.msg{padding:10px 14px;border-radius:var(--r);font-size:13.5px;margin-bottom:14px;background:var(--blue-lt);color:var(--blue-xdk)}
+.msg.err{background:var(--red-lt);color:var(--red)}
+.empty{padding:16px;color:var(--muted);font-size:13.5px}
+@media(max-width:900px){.tx{padding:14px 12px 60px}.tx-two{grid-template-columns:1fr}.big{font-size:25px}.f{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="app-layout">
+<div class="app-main">
+  <div class="tx">
+    <div class="tx-bar">
+      <input type="month" id="month" aria-label="Mois" onchange="load()"/>
+      <button class="btn btn-p" onclick="openReleve()">Ajouter un relevé bancaire</button>
+      <button class="btn btn-g" onclick="openAchat()">Ajouter une facture d'achat</button>
+      <button class="btn btn-ghost" onclick="openSettings()">Réglages</button>
+    </div>
+    <div id="msg" role="status" aria-live="polite"></div>
+    <div id="out"><div class="empty">Calcul en cours…</div></div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-releve"><div class="modal modal-sm" role="dialog" aria-label="Relevé bancaire">
+  <div class="modal-hd"><h3>Ajouter un relevé bancaire</h3></div>
+  <div class="modal-body"><div class="f">
+    <label class="w">Au nom de<select id="r-entity"><option value="menasta">MENASTA</option><option value="hassan">Hassan Hmimidi</option></select></label>
+    <label class="w">Relevé (PDF ou photo)<input type="file" id="r-file" accept="application/pdf,image/*"/></label>
+    <p class="sub w" id="r-note"></p>
+  </div></div>
+  <div class="modal-ft"><button class="btn btn-g" onclick="shut('ov-releve')">Annuler</button><button class="btn btn-p" id="r-go" onclick="sendReleve()">Lire le relevé</button></div>
+</div></div>
+
+<div class="overlay" id="ov-achat"><div class="modal" role="dialog" aria-label="Facture d'achat">
+  <div class="modal-hd"><h3 id="a-title">Ajouter une facture d'achat</h3></div>
+  <div class="modal-body">
+    <div class="f" id="a-reader" style="margin-bottom:14px"><label class="w">Lire avec l'IA (PDF ou photo)<input type="file" id="a-file" accept="application/pdf,image/*" onchange="readAchat()"/></label></div>
+    <div id="a-msg"></div>
+    <div class="f">
+      <label>Au nom de<select id="a-entity"><option value="menasta">MENASTA</option><option value="hassan">Hassan Hmimidi</option></select></label>
+      <label>Catégorie<select id="a-categorie"></select></label>
+      <label>Fournisseur<input id="a-fournisseur"/></label>
+      <label>ICE du fournisseur<input id="a-ice" inputmode="numeric"/></label>
+      <label>N° de facture<input id="a-numero"/></label>
+      <label>Date de facture<input type="date" id="a-doc_date"/></label>
+      <label>Total TTC (DH)<input type="number" step="0.01" min="0" id="a-ttc"/></label>
+      <label>Dont TVA (DH)<input type="number" step="0.01" min="0" id="a-tva"/></label>
+      <label>Mode de paiement<select id="a-mode_paiement"></select></label>
+      <label>Mois du paiement<input type="month" id="a-month"/></label>
+    </div>
+  </div>
+  <div class="modal-ft"><button class="btn btn-g" onclick="shut('ov-achat')">Annuler</button><button class="btn btn-p" onclick="saveAchat(this)">Enregistrer</button></div>
+</div></div>
+
+<div class="overlay" id="ov-due"><div class="modal modal-sm" role="dialog" aria-label="Autre taxe">
+  <div class="modal-hd"><h3>Ajouter une autre taxe</h3></div>
+  <div class="modal-body"><div class="f">
+    <label class="w">Nom<input id="d-label" list="d-list" placeholder="CNSS, IR sur salaires…"/><datalist id="d-list"><option>CNSS</option><option>IR sur salaires</option><option>Taxe professionnelle</option><option>Taxe de services communaux</option></datalist></label>
+    <label>Montant (DH)<input type="number" step="0.01" min="0" id="d-amount"/></label>
+    <label>À payer avant le<input type="date" id="d-date"/></label>
+  </div></div>
+  <div class="modal-ft"><button class="btn btn-g" onclick="shut('ov-due')">Annuler</button><button class="btn btn-p" onclick="saveDue(this)">Enregistrer</button></div>
+</div></div>
+
+<div class="overlay" id="ov-credit"><div class="modal modal-sm" role="dialog" aria-label="Crédit de TVA">
+  <div class="modal-hd"><h3>Crédit de TVA du mois d'avant</h3></div>
+  <div class="modal-body"><div class="f"><label class="w">Montant (DH)<input type="number" step="0.01" min="0" id="c-montant"/></label>
+    <p class="sub w">Il est écrit sur votre dernière déclaration de TVA. Laissez vide pour reprendre celui de la déclaration enregistrée ici.</p></div></div>
+  <div class="modal-ft"><button class="btn btn-g" onclick="shut('ov-credit')">Annuler</button><button class="btn btn-p" onclick="saveCredit(this)">Enregistrer</button></div>
+</div></div>
+
+<div class="overlay" id="ov-set"><div class="modal" role="dialog" aria-label="Réglages">
+  <div class="modal-hd"><h3>Réglages — à confirmer avec le comptable</h3></div>
+  <div class="modal-body">
+    <div class="grp" style="margin-top:0">MENASTA (société)</div>
+    <div class="f">
+      <label>Déclaration de TVA<select id="s-m-per"></select></label>
+      <label>IS payé l'année dernière (DH)<input type="number" step="0.01" min="0" id="s-m-is"/></label>
+      <label>Début d'activité<input type="date" id="s-m-date"/></label>
+    </div>
+    <div class="grp">Hassan Hmimidi (café, lavage, graissage, tabac)</div>
+    <div class="f">
+      <label>Régime d'impôt<select id="s-h-reg"><option value="">Je ne sais pas (calcul au réel)</option><option value="reel">Réel (bénéfice réel ou simplifié)</option><option value="cpu">Forfait (CPU)</option></select></label>
+      <label>TVA sur café, lavage, graissage<select id="s-h-tva"><option value="auto">Automatique (si plus de 500 000 DH par an)</option><option value="oui">Oui</option><option value="non">Non</option></select></label>
+      <label>TVA sur le tabac<select id="s-h-tab"><option value="non">Non</option><option value="oui">Oui, 20 %</option></select></label>
+      <label>Déclaration de TVA<select id="s-h-per"></select></label>
+      <label class="w">Vidange et service vendus à crédit<select id="s-h-cred"><option value="1">Les ajouter aux ventes</option><option value="0">Ne pas les ajouter (déjà saisis dans Service)</option></select></label>
+    </div>
+  </div>
+  <div class="modal-ft"><button class="btn btn-g" onclick="shut('ov-set')">Annuler</button><button class="btn btn-p" onclick="saveSettings(this)">Enregistrer</button></div>
+</div></div>
+
+<script>
+const TOKEN = localStorage.getItem('fm_token');
+const $ = id => document.getElementById(id);
+const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const dh = n => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0) + ' DH';
+const jour = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';
+const pl = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+const NOM = { menasta: 'MENASTA', hassan: 'Hassan Hmimidi' };
+const CATS = ['Carburant', 'Huile', 'Tabac', 'Café', 'Charges', 'Autre'];
+const NAT = { encaissement_client: 'Client', versement_especes: "Versement d'espèces", fournisseur: 'Fournisseur', salaire: 'Salaire', cnss: 'CNSS', impot_tva: 'TVA payée',
+  impot_is_ir: 'IS / IR payé', impot_autre: 'Autre impôt', frais_bancaires: 'Frais de banque', tva_frais_bancaires: 'TVA sur frais', prive: 'Privé', autre: 'À classer' };
+const PER = '<option value="auto">Automatique</option><option value="mensuelle">Chaque mois</option><option value="trimestrielle">Chaque trimestre</option>';
+let D = null, editId = null, creditFor = null, dueFor = null, seq = 0;
+
+$('a-categorie').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
+$('a-mode_paiement').innerHTML = '<option value="">Non indiqué</option>' + ['Virement', 'Chèque', 'Effet', 'Carte', 'Espèces'].map(c => `<option>${c}</option>`).join('');
+$('s-m-per').innerHTML = $('s-h-per').innerHTML = PER;
+
+async function api(method, url, body) {
+  const r = await fetch('/api/tax' + url, { method, headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { location.href = '/'; throw new Error('Session expirée'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || (r.status === 413 ? 'Fichier trop lourd (18 Mo maximum)' : 'Erreur du serveur. Réessayez.'));
+  return j;
+}
+function say(text, err) { $('msg').innerHTML = text ? `<div class="msg${err ? ' err' : ''}">${E(text)}</div>` : ''; if (text) $('msg').scrollIntoView({ block: 'nearest' }); }
+const show = id => $(id).classList.add('open');
+const shut = id => $(id).classList.remove('open');
+// Lance une action de fenêtre : bouton bloqué, erreur affichée, page recalculée.
+async function act(btn, fn, ov) {
+  if (btn) btn.disabled = true;
+  try { await fn(); if (ov) shut(ov); await load(); }
+  catch (e) { ov ? alert(e.message) : say(e.message, true); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+async function load() {
+  const m = $('month').value; if (!m) return;
+  const my = ++seq;
+  try { const d = await api('GET', '/month?month=' + m); if (my !== seq) return; D = d; render(); }
+  catch (e) { if (my === seq) $('out').innerHTML = `<div class="msg err">${E(e.message)}</div>`; }
+}
+
+const ln = (a, b, c) => `<div class="ln ${c || ''}"><span>${a}</span><span>${b}</span></div>`;
+
+function entityCard(k) {
+  const x = D.entites[k], t = x.tva;
+  let h = `<div class="card"><div class="card-h"><h2>${NOM[k]}</h2><span class="sp"></span>${x.declared ? `<span class="tag ok">Déclaré le ${jour(x.declared.declared_at)}</span>` : ''}</div><div class="card-b">
+    <div class="duo"><div><div class="lbl">À payer pour ce mois</div><div class="big">${dh(x.a_payer)}</div></div>
+    <div><div class="lbl">À mettre de côté</div><div class="big">${dh(x.a_garder)}</div></div></div>`;
+
+  h += `<div class="grp">TVA ${t.trimestriel ? '(trimestre)' : ''}</div>`;
+  h += t.lignes.filter(l => l.ttc).map(l => ln(`${E(l.label)} <small>${dh(l.ttc)} TTC, ${l.taxable ? Math.round(l.rate * 100) + ' %' : 'sans TVA'}</small>`, dh(l.tva))).join('') || ln('Aucune vente enregistrée', '—');
+  h += ln('TVA sur les ventes', dh(t.collectee), 't');
+  h += ln('TVA des factures d\'achat', '− ' + dh(t.justifiee));
+  if (t.estimee) h += ln('TVA carburant <span class="tag wa">estimée, sans facture</span>', '− ' + dh(t.estimee));
+  if (t.frais_bancaires) h += ln('TVA sur frais de banque', '− ' + dh(t.frais_bancaires));
+  h += ln(`Crédit du mois d'avant <small>(${E(t.credit_source)})</small> <button class="btn btn-ghost btn-xs" onclick="openCredit('${k}')">Modifier</button>`, '− ' + dh(t.credit_prev));
+  h += t.credit_next ? ln('Crédit de TVA à reporter', dh(t.credit_next), 't') : ln('TVA à payer', dh(t.a_payer), 't');
+  h += `<div class="sub">${t.exigible ? '' : 'Pas encore à payer. '}Déclaration en ligne avant le ${jour(t.due_date)}.</div>`;
+
+  if (k === 'menasta') {
+    const i = x.is;
+    h += `<div class="grp">Impôt sur les sociétés (IS), estimation</div>`
+      + ln('Ventes hors taxe', dh(i.ca_petrole_ht + i.ca_autre_ht)) + ln('Coût du carburant vendu', '− ' + dh(i.cout_carburant_ht))
+      + ln("Achats d'huile", '− ' + dh(i.achats_huile_ht)) + ln('Dépenses du mois', '− ' + dh(i.charges))
+      + ln('Bénéfice estimé', dh(i.benefice), 't') + ln('20 % du bénéfice', dh(i.is)) + ln('Minimum légal', i.cm_exoneree ? 'exonéré' : dh(i.cm))
+      + ln('IS à mettre de côté', dh(i.provision), 't');
+    if (i.acompte) h += ln(`Acompte d'IS <small>avant le ${jour(i.acompte.due_date)}</small>`, dh(i.acompte.montant), 't');
+  } else {
+    const i = x.ir;
+    h += `<div class="grp">Impôt sur le revenu (IR), estimation ${i.type === 'cpu' ? 'au forfait' : 'au réel'}</div>`;
+    if (i.type === 'cpu') h += i.details.filter(d => d.ca_annuel).map(d => ln(`${{ cafe: 'Café', tabac: 'Tabac', lavage: 'Lavage', graissage: 'Graissage' }[d.key]} <small>${dh(d.ca_annuel)} par an × ${Math.round(d.coef * 100)} %</small>`, dh(d.revenu))).join('')
+      + ln('Impôt 10 %', dh(i.droits)) + ln('Droit complémentaire', dh(i.complementaire));
+    else h += ln('Bénéfice estimé sur 12 mois', dh(i.benefice_annuel)) + ln('IR selon le barème', dh(i.ir_annuel)) + ln('Minimum légal', dh(i.cm));
+    h += ln('IR estimé pour l\'année', dh(i.annuel)) + ln('IR à mettre de côté ce mois', dh(i.provision), 't');
+  }
+
+  h += `<div class="grp">Autres taxes</div>` + x.dues.map(d => ln(`${E(d.label)} ${d.due_date ? `<small>avant le ${jour(d.due_date)}</small>` : ''} ${d.paid ? '<span class="tag ok">Payé</span>' : ''}`,
+    `${dh(d.amount)} <button class="btn btn-ghost btn-xs" onclick="act(this,()=>api('PUT','/dues/${d.id}/paid',{paid:${!d.paid}}))">${d.paid ? 'Non payé' : 'Payé'}</button> <button class="btn btn-ghost btn-xs" onclick="delDue(${d.id})">Supprimer</button>`)).join('');
+  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-g btn-sm" onclick="openDue('${k}')">Ajouter CNSS, IR salaires…</button>`;
+  if (x.declared) h += `<button class="btn btn-ghost btn-sm" onclick="declare('${k}',true)">Annuler la déclaration</button>`;
+  else if (t.exigible) h += `<button class="btn btn-s btn-sm" onclick="declare('${k}')">Marquer comme déclaré</button>`;
+  return h + '</div></div></div>';
+}
+
+function achatsCard() {
+  const rows = ['menasta', 'hassan'].flatMap(k => D.entites[k].tva.achats);
+  let h = `<div class="card"><div class="card-h"><h2>Factures d'achat</h2><span class="sp"></span>`;
+  if (D.scans.length) h += `<button class="btn btn-p btn-sm" id="scan-btn" onclick="readScans()">Lire ${pl(D.scans.length, 'facture')} du Scanner</button>`;
+  h += '</div>';
+  if (!rows.length) return h + `<div class="empty">Aucune facture d'achat pour ce mois. Sans elles, la TVA que vous avez payée n'est pas déduite.</div></div>`;
+  return h + `<div class="tw"><table class="tt"><thead><tr><th>Date</th><th>Fournisseur</th><th>Nom</th><th>Catégorie</th><th>Paiement</th><th class="n">TTC</th><th class="n">TVA</th><th></th><th></th></tr></thead><tbody>${rows.map(a => `<tr>
+    <td>${jour(a.doc_date)}</td><td>${E(a.fournisseur || '—')}<div class="sub">${E(a.numero || '')}</div></td><td>${NOM[a.entity]}</td><td>${E(a.categorie)}</td><td>${E(a.mode_paiement || '—')}</td>
+    <td class="n">${dh(a.ttc)}</td><td class="n">${dh(a.tva)}</td><td>${!a.deductible ? '<span class="tag no">TVA perdue</span>' : !a.verified ? '<span class="tag wa">À vérifier</span>' : '<span class="tag ok">OK</span>'}</td>
+    <td class="n"><button class="btn btn-ghost btn-xs" onclick="openAchat(${a.id})">${a.verified ? 'Modifier' : 'Vérifier'}</button> <button class="btn btn-ghost btn-xs" onclick="delAchat(${a.id})">Supprimer</button></td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
+function releveCard(r) {
+  const s = r.solde.ok === true ? '<span class="tag ok">Lecture complète, solde exact</span>' : r.solde.ok === false ? `<span class="tag no">Écart de ${dh(r.solde.ecart)}</span>` : '<span class="tag wa">Soldes non lus</span>';
+  return `<div class="card"><div class="card-h"><h2>Relevé ${NOM[r.entity]}</h2><span class="sub">${E(r.filename || '')}</span>${s}<span class="sp"></span><button class="btn btn-ghost btn-xs" onclick="delReleve(${r.id})">Supprimer</button></div>
+    <div class="card-b sub">${pl(r.lignes.length, 'ligne')}. Entrées ${dh(r.entrees)}, sorties ${dh(r.sorties)}.${r.impots_payes.length ? ' Impôts et CNSS déjà payés sur ce relevé : ' + dh(r.impots_payes.reduce((a, i) => a + i.montant, 0)) + '.' : ''}</div>
+    <div class="tw"><table class="tt"><thead><tr><th>Date</th><th>Opération</th><th class="n">Entrée</th><th class="n">Sortie</th><th>Type</th><th></th></tr></thead><tbody>${r.lignes.map((l, i) => `<tr>
+    <td>${jour(l.date)}</td><td>${E(l.libelle)}${l.numero ? `<div class="sub">N° ${E(l.numero)}</div>` : ''}</td><td class="n">${l.sens === 'in' ? dh(l.montant) : ''}</td><td class="n">${l.sens === 'out' ? dh(l.montant) : ''}</td>
+    <td><select aria-label="Type" onchange="act(null,()=>api('PUT','/releve/${r.id}/ligne',{index:${i},nature:this.value}))">${Object.entries(NAT).map(([v, t]) => `<option value="${v}"${v === l.nature ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
+    <td>${r.entity === 'menasta' ? (l.txn_id ? '<span class="tag ok">Dans Banque</span>' : '<span class="tag wa">Pas dans Banque</span>') : ''} ${l.facture === false ? '<span class="tag wa">Sans facture</span>' : ''}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
+function render() {
+  const a = D.alertes;
+  let h = `<div class="tx-two">${entityCard('menasta')}${entityCard('hassan')}</div>`;
+  h += `<div class="card"><div class="card-h"><h2>À vérifier</h2><span class="sub">${a.length || ''}</span></div><div class="card-b">${a.length ? a.map(x => `<div class="al"><span class="dot ${x.niveau}"></span><div><b>${NOM[x.entity]}</b> — ${E(x.texte)}</div></div>`).join('') : 'Rien à signaler.'}</div></div>`;
+  h += D.releves.map(releveCard).join('');
+  h += achatsCard();
+  h += `<div class="card"><div class="card-h"><h2>Dans l'application ce mois</h2></div><div class="tw"><table class="tt"><thead><tr><th></th><th class="n">Nombre</th><th class="n">Reçus</th><th class="n">Émis</th><th class="n">En attente</th></tr></thead><tbody>
+    <tr><td>Factures clients</td><td class="n">${D.factures.nb}</td><td class="n">${dh(D.factures.ttc)}</td><td class="n">—</td><td class="n">—</td></tr>
+    ${D.operations.map(o => `<tr><td>${o.label}</td><td class="n">${o.nb}</td><td class="n">${dh(o.recus)}</td><td class="n">${dh(o.emis)}</td><td class="n">${o.en_attente || '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+  if (D.absentes.length) h += `<div class="card"><div class="card-h"><h2>Dans Banque mais pas sur le relevé</h2></div><div class="tw"><table class="tt"><tbody>${D.absentes.map(t => `<tr><td>${jour(t.txn_date)}</td><td>${E(t.beneficiary || t.description)}${t.check_number ? `<div class="sub">N° ${E(t.check_number)}</div>` : ''}</td><td class="n">${t.sens === 'in' ? '+' : '−'} ${dh(t.amount)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  h += `<p class="sub">Estimation d'après le Code Général des Impôts 2026 et les chiffres de l'application. Les salaires comptent seulement s'ils sont saisis en dépenses. Faites valider par le comptable avant de déclarer.</p>`;
+  $('out').innerHTML = h;
+}
+
+// ── Fichiers : PDF tel quel, photo réduite pour l'envoi ──
+const toUrl = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error('Fichier illisible')); r.readAsDataURL(f); });
+async function fileData(f) {
+  if (!f) throw new Error('Choisissez un fichier');
+  if (f.size > 18 * 1024 * 1024) throw new Error('Fichier trop lourd (18 Mo maximum)');
+  const url = await toUrl(f);
+  if (f.type === 'application/pdf') return url;
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Photo illisible. Utilisez JPEG, PNG ou PDF.')); i.src = url; });
+  const k = Math.min(1, 2200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .9);
+}
+
+function openReleve() { $('r-file').value = ''; $('r-note').textContent = 'Mois choisi : ' + $('month').value + '. La lecture peut prendre quelques minutes.'; show('ov-releve'); }
+async function sendReleve() {
+  const b = $('r-go'); b.disabled = true; b.textContent = 'Lecture en cours…';
+  try {
+    const f = $('r-file').files[0], file = await fileData(f), m = $('month').value;
+    const r = await api('POST', '/releve', { entity: $('r-entity').value, month: m, filename: f.name, file });
+    shut('ov-releve'); await load();
+    say(pl(r.nb, 'ligne') + ' lues. ' + (r.solde.ok ? 'Le solde final est exact.' : 'Vérifiez le relevé : le solde final n\'est pas confirmé.'), !r.solde.ok);
+  } catch (e) { $('r-note').textContent = e.message; }
+  finally { b.disabled = false; b.textContent = 'Lire le relevé'; }
+}
+
+const AF = ['entity', 'categorie', 'fournisseur', 'ice', 'numero', 'doc_date', 'ttc', 'tva', 'mode_paiement', 'month'];
+function openAchat(id) {
+  editId = id || null; $('a-msg').innerHTML = ''; $('a-file').value = '';
+  $('a-reader').style.display = id ? 'none' : '';
+  $('a-title').textContent = id ? "Modifier la facture d'achat" : "Ajouter une facture d'achat";
+  const a = id ? ['menasta', 'hassan'].flatMap(k => D.entites[k].tva.achats).find(x => x.id === id) : { entity: 'menasta', categorie: 'Carburant', month: $('month').value };
+  AF.forEach(k => { $('a-' + k).value = a[k] ?? ''; });
+  show('ov-achat');
+}
+async function readAchat() {
+  const f = $('a-file').files[0]; if (!f) return;
+  const m = (t, e) => { $('a-msg').innerHTML = `<div class="msg${e ? ' err' : ''}">${E(t)}</div>`; };
+  m('Lecture en cours…');
+  try {
+    const d = await api('POST', '/achats/read', { file: await fileData(f) });
+    ['entity', 'categorie', 'fournisseur', 'ice', 'numero', 'doc_date', 'ttc', 'tva', 'mode_paiement'].forEach(k => { $('a-' + k).value = d[k] ?? ''; });
+    if (!d.est_facture) m('Ce document ne ressemble pas à une facture. Vérifiez bien.', true);
+    else if (d.tva_absente) m("La TVA n'est pas écrite sur cette facture. Sans elle, rien n'est récupérable.", true);
+    else if (!d.coherent) m('HT + TVA ne donne pas le TTC. Vérifiez les montants.', true);
+    else m('Facture lue. Vérifiez avant d\'enregistrer.');
+  } catch (e) { m(e.message, true); }
+}
+function saveAchat(b) { const v = {}; AF.forEach(k => { v[k] = $('a-' + k).value; }); act(b, () => api(editId ? 'PUT' : 'POST', '/achats' + (editId ? '/' + editId : ''), v), 'ov-achat'); }
+function delAchat(id) { if (confirm("Supprimer cette facture d'achat ? Une copie reste dans l'Archive.")) act(null, () => api('DELETE', '/achats/' + id)); }
+function delReleve(id) { if (confirm("Supprimer ce relevé ? Une copie reste dans l'Archive.")) act(null, () => api('DELETE', '/releve/' + id)); }
+function delDue(id) { if (confirm("Supprimer cette taxe ? Une copie reste dans l'Archive.")) act(null, () => api('DELETE', '/dues/' + id)); }
+
+async function readScans() {
+  const list = D.scans.slice(), b = $('scan-btn'); let ok = 0, sans = 0; const errs = [];
+  b.disabled = true;
+  for (let i = 0; i < list.length; i++) {
+    b.textContent = `Lecture ${i + 1} sur ${list.length}…`;
+    try { const r = await api('POST', '/achats/from-scan/' + list[i].id); ok++; if (r.tva_absente) sans++; }
+    catch (e) { errs.push((list[i].fournisseur || 'Facture ' + list[i].id) + ' : ' + e.message); }
+  }
+  await load();
+  say(`${pl(ok, 'facture')} lue${ok > 1 ? 's' : ''}, à vérifier.` + (sans ? ` ${sans} sans TVA écrite.` : '') + (errs.length ? ' Non lues : ' + errs.join(' ; ') : ''), errs.length > 0);
+}
+
+function openDue(k) { dueFor = k; ['label', 'amount', 'date'].forEach(f => { $('d-' + f).value = ''; }); show('ov-due'); }
+function saveDue(b) { act(b, () => api('POST', '/dues', { entity: dueFor, month: D.month, label: $('d-label').value, amount: $('d-amount').value, due_date: $('d-date').value }), 'ov-due'); }
+function openCredit(k) { creditFor = k; const t = D.entites[k].tva; $('c-montant').value = t.credit_source === 'saisi' ? t.credit_prev : ''; show('ov-credit'); }
+function saveCredit(b) { act(b, () => api('PUT', '/credit', { entity: creditFor, month: D.month, montant: $('c-montant').value }), 'ov-credit'); }
+function declare(k, undo) {
+  if (undo || confirm(`Marquer ${NOM[k]} comme déclaré ? Les chiffres sont gardés et le crédit de TVA passe au mois suivant. Rien n'est envoyé aux impôts.`))
+    act(null, () => api('POST', '/declare', { entity: k, month: D.month, undo: !!undo }));
+}
+
+function openSettings() {
+  if (!D) return; const { menasta: m, hassan: h } = D.settings;
+  $('s-m-per').value = m.tva_periode; $('s-m-is').value = m.is_reference ?? ''; $('s-m-date').value = m.date_debut || '';
+  $('s-h-reg').value = h.regime || ''; $('s-h-tva').value = h.tva_services; $('s-h-tab').value = h.tva_tabac; $('s-h-per').value = h.tva_periode; $('s-h-cred').value = h.credit_services ? '1' : '0';
+  show('ov-set');
+}
+function saveSettings(b) {
+  act(b, () => api('PUT', '/settings', { menasta: { tva_periode: $('s-m-per').value, is_reference: $('s-m-is').value, date_debut: $('s-m-date').value },
+    hassan: { regime: $('s-h-reg').value, tva_services: $('s-h-tva').value, tva_tabac: $('s-h-tab').value, tva_periode: $('s-h-per').value, credit_services: $('s-h-cred').value === '1' } }), 'ov-set');
+}
+
+// Par défaut : le mois dernier, celui à déclarer maintenant.
+{ const n = new Date(), p = new Date(n.getFullYear(), n.getMonth() - 1, 1); $('month').value = p.getFullYear() + '-' + String(p.getMonth() + 1).padStart(2, '0'); }
+load();
+</script>
+</body>
+</html>

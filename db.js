@@ -670,6 +670,71 @@ async function initDB() {
   }
 
   // Archive : toute ligne supprimée est conservée (après la création de toutes les tables).
+  // ── Impôts (page /impots) ──
+  // La lecture IA d'un relevé est gardée ligne à ligne ; rien n'est écrit dans Banque.
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS tax_settings (
+      id         INTEGER PRIMARY KEY,
+      data       JSONB NOT NULL DEFAULT '{}',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS tax_achats (
+      id            SERIAL PRIMARY KEY,
+      entity        TEXT NOT NULL,              -- 'menasta' | 'hassan'
+      month         TEXT NOT NULL,              -- 'YYYY-MM' du paiement (droit à déduction)
+      doc_date      DATE NOT NULL,
+      fournisseur   TEXT,
+      ice           TEXT,
+      numero        TEXT,
+      categorie     TEXT NOT NULL DEFAULT 'Autre',
+      ht            NUMERIC(16,4) NOT NULL,
+      tva           NUMERIC(16,4) NOT NULL,
+      ttc           NUMERIC(16,4) NOT NULL,
+      mode_paiement TEXT,
+      source        TEXT NOT NULL DEFAULT 'manuel', -- 'manuel' | 'scan'
+      verified      BOOLEAN NOT NULL DEFAULT TRUE,
+      scan_id       INTEGER UNIQUE,             -- facture reprise du Scanner
+      recorded_by   INTEGER REFERENCES users(id),
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_tax_achats_month ON tax_achats(month);
+    CREATE TABLE IF NOT EXISTS tax_releves (
+      id          SERIAL PRIMARY KEY,
+      entity      TEXT NOT NULL,
+      month       TEXT NOT NULL,
+      filename    TEXT,
+      file_hash   TEXT NOT NULL,
+      solde_debut NUMERIC(16,4),
+      solde_fin   NUMERIC(16,4),
+      lignes      JSONB NOT NULL DEFAULT '[]',
+      recorded_by INTEGER REFERENCES users(id),
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(entity, file_hash)
+    );
+    CREATE TABLE IF NOT EXISTS tax_months (
+      entity      TEXT NOT NULL,
+      month       TEXT NOT NULL,
+      credit_prev NUMERIC(16,4),                -- crédit de TVA saisi à la main
+      credit_next NUMERIC(16,4),                -- crédit reporté après déclaration
+      tva         NUMERIC(16,4),
+      provision   NUMERIC(16,4),
+      detail      JSONB,                        -- chiffres figés au moment de la déclaration
+      declared_at TIMESTAMPTZ,
+      PRIMARY KEY (entity, month)
+    );
+    CREATE TABLE IF NOT EXISTS tax_dues (
+      id          SERIAL PRIMARY KEY,
+      entity      TEXT NOT NULL,
+      month       TEXT NOT NULL,
+      label       TEXT NOT NULL,
+      amount      NUMERIC(16,4) NOT NULL,
+      due_date    DATE,
+      paid_at     TIMESTAMPTZ,
+      recorded_by INTEGER REFERENCES users(id),
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
   await pgPool.query(ARCHIVE_SQL);
 
   console.log('✅ PostgreSQL prêt');

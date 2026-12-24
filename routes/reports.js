@@ -152,3 +152,4 @@ router.get('/years', requireAuth, wrap(async (_req, res) => {
 }));
 
 module.exports = router;
+module.exports.computeMonthlyFuelCost = computeMonthlyFuelCost;
